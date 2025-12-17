@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>סטודיו איגלו - משחק עיצוב</title>
+    
+    <!-- טעינת ספריות -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
+    
+    <style>
+        body { 
+            overscroll-behavior: none; 
+            font-family: 'Varela Round', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        /* סגנון למצב "מיזוג שלג" */
+        .blend-snow {
+            mix-blend-mode: multiply;
+            filter: brightness(1.05) contrast(1.1);
+            -webkit-mask-image: radial-gradient(ellipse at center, black 60%, transparent 100%);
+            mask-image: radial-gradient(ellipse at center, black 60%, transparent 100%);
+        }
+
+        /* סליידרים מעוצבים */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            background: #3b82f6;
+            margin-top: -8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            background: #cbd5e1;
+            border-radius: 2px;
+        }
+        
+        /* אנימציות */
+        @keyframes popIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .pop-in { animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-800 h-screen w-screen overflow-hidden">
+
+    <div id="root" class="h-full w-full"></div>
+
+    <script type="text/babel">
+        const { useState, useRef, useEffect } = React;
+        
+        // === הגדרת קבצים ===
+        const BACKGROUND_IMAGE = 'BG.jpg'; 
+        
+        const FURNITURE = [
+          // רהיטים קיימים
+          { id: 'bed1',        label: 'מיטה',        src: 'bed.jpg',          defWidth: 30 },
+          { id: 'bed2',        label: 'מיטה גדולה',  src: 'bed2.jpg',         defWidth: 35 },
+          { id: 'chair',       label: 'כיסא',        src: 'chair.jpg',        defWidth: 15 },
+          { id: 'box',         label: 'ארגז',        src: 'box.jpg',          defWidth: 18 },
+          { id: 'carpet1',     label: 'שטיח',        src: 'carpet.jpg',       defWidth: 30 },
+          { id: 'carpet2',     label: 'שטיח עגול',   src: 'carpet2.jpg',      defWidth: 28 },
+          { id: 'fireplace',   label: 'אח',          src: 'fire-place.png',   defWidth: 20 },
+          { id: 'family',      label: 'משפחה',       src: 'family.jpg',       defWidth: 25 },
+          { id: 'table',       label: 'שולחן עץ',    src: 'wooden_table.png', defWidth: 25 },
+          { id: 'ice_bar',     label: 'בר קרח',      src: 'ice_bar.png',      defWidth: 35 },
+          
+          // תמונות חדשות שהוספת
+          { id: 'wood',        label: 'עצי הסקה',    src: 'wood1.jpg',        defWidth: 15 },
+          { id: 'pillows',     label: 'כריות',       src: 'pillows.jpg',      defWidth: 15 },
+          { id: 'vase1',       label: 'כד חרס',      src: 'vase1.jpg',        defWidth: 12 },
+          { id: 'vase2',       label: 'אגרטל',       src: 'vase2.jpg',        defWidth: 10 },
+          { id: 'food',        label: 'כיבוד',       src: 'food.jpg',         defWidth: 15 },
+        ];
+
+        // --- אייקונים (SVG פנימי ליתר ביטחון) ---
+        // רכיב זה מגן מקריסה אם הספרייה החיצונית לא נטענה
+        const Icon = ({ name, size = 20, className }) => {
+            if (window.lucide && window.lucide.icons && window.lucide.icons[name]) {
+                const IconComponent = window.lucide.icons[name];
+                return <i data-lucide={name} className={className} style={{ width: size, height: size }}></i>;
+            }
+            // Fallback פשוט במקרה של תקלה
+            return <span className="text-lg font-bold">•</span>;
+        };
+
+        function App() {
+          // מסכים: 'start', 'game', 'photo'
+          const [screen, setScreen] = useState('start');
+          const [items, setItems] = useState([]);
+          const [selectedId, setSelectedId] = useState(null);
+          const [blendMode, setBlendMode] = useState(true);
+          
+          // גרירה
+          const [dragInfo, setDragInfo] = useState(null);
+          const containerRef = useRef(null);
+
+          // טעינת אייקונים לאחר רנדור
+          useEffect(() => {
+            if (window.lucide && window.lucide.createIcons) {
+                window.lucide.createIcons();
+            }
+          }, [screen, selectedId, items]);
+
+          // --- לוגיקה ---
+
+          const addItem = (itemDef) => {
+            const newItem = {
+              uid: Date.now() + Math.random(),
+              ...itemDef,
+              x: 50, 
+              y: 50, 
+              rotation: 0,
+              scale: 1,
+              flip: 1, // 1 או -1
+              width: itemDef.defWidth
+            };
+            setItems(prev => [...prev, newItem]);
+            setSelectedId(newItem.uid);
+          };
+
+          const updateItem = (uid, updates) => {
+            setItems(prev => prev.map(item => item.uid === uid ? { ...item, ...updates } : item));
+          };
+
+          const bringToFront = (uid) => {
+             setItems(prev => {
+                 const item = prev.find(i => i.uid === uid);
+                 const others = prev.filter(i => i.uid !== uid);
+                 return [...others, item];
+             });
+          };
+
+          const deleteItem = (uid) => {
+              setItems(prev => prev.filter(i => i.uid !== uid));
+              setSelectedId(null);
+          };
+
+          // --- גרירה ---
+          
+          const handlePointerDown = (e, uid) => {
+            e.stopPropagation(); // שלא יבטל בחירה
+            setSelectedId(uid);
+            
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            setDragInfo({ uid, startX: clientX, startY: clientY });
+          };
+
+          const handlePointerMove = (e) => {
+            if (!dragInfo || !containerRef.current) return;
+            e.preventDefault();
+
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            const rect = containerRef.current.getBoundingClientRect();
+
+            const x = ((clientX - rect.left) / rect.width) * 100;
+            const y = ((clientY - rect.top) / rect.height) * 100;
+
+            // עדכון מיקום ללא יצירת היסטוריה כבדה
+            updateItem(dragInfo.uid, { x, y });
+          };
+
+          const handlePointerUp = () => setDragInfo(null);
+
+          // מציאת הפריט הנבחר
+          const selectedItem = items.find(i => i.uid === selectedId);
+
+          // --- מסכים ---
+
+          if (screen === 'start') {
+              return (
+                  <div className="h-full w-full bg-slate-900 flex flex-col items-center justify-center relative overflow-hidden">
+                      {/* רקע מטושטש */}
+                      <img 
+                        src={BACKGROUND_IMAGE} 
+                        className="absolute inset-0 w-full h-full object-cover opacity-40 blur-sm" 
+                        onError={(e) => {
+                            e.target.style.display = 'none';
+                            // הודעת שגיאה ברורה לרקע
+                            e.target.parentElement.style.background = '#334155';
+                        }}
+                      />
+                      
+                      <div className="z-10 bg-white/10 backdrop-blur-md p-8 rounded-3xl border border-white/20 shadow-2xl text-center pop-in">
+                          <div className="text-6xl mb-4">❄️</div>
+                          <h1 className="text-4xl md:text-6xl font-black text-white mb-2 drop-shadow-lg">סטודיו איגלו</h1>
+                          <p className="text-blue-200 text-lg mb-8 font-bold">המשחק לעיצוב הבית הקפוא שלכם</p>
+                          
+                          <button 
+                            onClick={() => setScreen('game')}
+                            className="bg-gradient-to-r from-blue-500 to-cyan-400 hover:from-blue-600 hover:to-cyan-500 text-white text-xl font-bold py-4 px-12 rounded-full shadow-lg transform transition hover:scale-105 active:scale-95 flex items-center gap-3 mx-auto"
+                          >
+                             התחילו לעצב <Icon name="arrow-right" />
+                          </button>
+                      </div>
+                      <div className="absolute bottom-4 text-white/30 text-xs">נוצר עבור הגן</div>
+                  </div>
+              );
+          }
+
+          return (
+            <div 
+              className="flex flex-col h-full bg-slate-100 overflow-hidden touch-none"
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerLeave={handlePointerUp}
+              onTouchMove={handlePointerMove}
+              onTouchEnd={handlePointerUp}
+              onClick={() => setSelectedId(null)} // לחיצה על רקע מבטלת בחירה
+            >
+              {/* === כותרת עליונה === */}
+              {screen !== 'photo' && (
+                <header className="bg-white px-4 py-3 shadow-sm z-20 flex justify-between items-center" onClick={(e) => e.stopPropagation()}>
+                    <button onClick={() => setScreen('start')} className="p-2 rounded-full hover:bg-slate-100">
+                        <Icon name="arrow-right" className="text-slate-600 rotate-180" />
+                    </button>
+                    
+                    <div className="flex gap-2">
+                        <button 
+                          onClick={() => setBlendMode(!blendMode)}
+                          className={`p-2 rounded-full transition ${blendMode ? 'bg-blue-100 text-blue-600' : 'bg-slate-100 text-slate-400'}`}
+                          title="מיזוג שלג"
+                        >
+                           <Icon name="sparkles" size={20} />
+                        </button>
+                        <button 
+                          onClick={() => { setSelectedId(null); setScreen('photo'); }}
+                          className="bg-slate-800 text-white px-4 py-2 rounded-full text-sm font-bold flex items-center gap-2 shadow-md active:scale-95 transition"
+                        >
+                            <Icon name="camera" size={16} /> סיום וצילום
+                        </button>
+                    </div>
+                </header>
+              )}
+
+              {screen === 'photo' && (
+                  <div className="absolute top-4 right-4 z-50">
+                      <button 
+                        onClick={() => setScreen('game')}
+                        className="bg-black/50 text-white px-6 py-3 rounded-full backdrop-blur font-bold shadow-lg"
+                      >
+                          חזרה לעריכה
+                      </button>
+                  </div>
+              )}
+
+              {/* === אזור המשחק === */}
+              <main className={`flex-1 relative flex items-center justify-center bg-slate-200 overflow-hidden transition-all duration-500 ${screen === 'photo' ? 'bg-black' : ''}`}>
+                  <div 
+                    ref={containerRef}
+                    className={`relative w-full max-w-6xl aspect-video bg-white shadow-2xl overflow-hidden transition-all duration-500 ${screen === 'photo' ? 'scale-95 shadow-none ring-0' : 'shadow-2xl'}`}
+                  >
+                    {/* תמונת רקע */}
+                    <img 
+                      src={BACKGROUND_IMAGE}
+                      className="w-full h-full object-cover pointer-events-none select-none"
+                      onError={(e) => {
+                          e.target.style.display = 'none';
+                          // הצגת הודעת שגיאה אם הרקע לא נמצא
+                          const errDiv = document.createElement('div');
+                          errDiv.className = "absolute inset-0 flex items-center justify-center text-red-500 font-bold bg-slate-200";
+                          errDiv.innerHTML = `<div>חסרה תמונה:<br/>${BACKGROUND_IMAGE}</div>`;
+                          e.target.parentElement.appendChild(errDiv);
+                      }}
+                    />
+                    
+                    {/* פריטים */}
+                    {items.map(item => (
+                      <div
+                        key={item.uid}
+                        onPointerDown={(e) => handlePointerDown(e, item.uid)}
+                        onClick={(e) => e.stopPropagation()} // תיקון: מונע ביטול בחירה מידי
+                        className={`absolute flex flex-col items-center group touch-none origin-center
+                           ${screen !== 'photo' ? 'cursor-move' : ''}
+                        `}
+                        style={{
+                          left: `${item.x}%`,
+                          top: `${item.y}%`,
+                          width: `${item.width * item.scale}%`,
+                          transform: `translate(-50%, -50%) rotate(${item.rotation}deg) scaleX(${item.flip})`,
+                          zIndex: item.uid === selectedId ? 100 : 10,
+                          transition: dragInfo?.uid === item.uid ? 'none' : 'width 0.2s, transform 0.2s'
+                        }}
+                      >
+                        {/* מסגרת בחירה - רק במצב משחק וכשהוא נבחר */}
+                        {selectedId === item.uid && screen !== 'photo' && (
+                            <div className="absolute -inset-4 border-2 border-blue-400 rounded-lg pointer-events-none animate-pulse opacity-60"></div>
+                        )}
+
+                        <img 
+                          src={item.src} 
+                          draggable={false}
+                          className={`w-full h-auto select-none pointer-events-none ${blendMode ? 'blend-snow' : 'drop-shadow-lg'}`}
+                          onError={(e) => {
+                             e.target.style.display = 'none';
+                             e.target.nextSibling.style.display = 'flex';
+                          }}
+                        />
+                        {/* Fallback */}
+                        <div className="hidden w-24 h-24 bg-white border-2 border-red-400 rounded-lg flex-col items-center justify-center text-center p-1 text-xs text-red-600 font-bold shadow-lg z-50">
+                            חסר קובץ:<br/>{item.src}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+              </main>
+
+              {/* === סרגל שליטה וכלים (תחתון) === */}
+              {screen === 'game' && (
+                  <footer 
+                    className="bg-white border-t border-slate-200 z-30 shadow-[0_-4px_20px_rgba(0,0,0,0.1)] transition-all duration-300"
+                    onClick={(e) => e.stopPropagation()} // תיקון: מונע ביטול בחירה בלחיצה על הסרגל
+                  >
+                      
+                      {/* מצב 1: פריט נבחר - מציג כלי עריכה */}
+                      {selectedItem ? (
+                          <div className="p-4 flex flex-col gap-4 animate-slideUp">
+                              <div className="flex justify-between items-center border-b border-slate-100 pb-2">
+                                  <span className="font-bold text-slate-700">{selectedItem.label}</span>
+                                  <button onClick={(e) => { e.stopPropagation(); setSelectedId(null); }} className="text-blue-500 text-sm font-bold">סגור X</button>
+                              </div>
+                              
+                              <div className="grid grid-cols-2 gap-x-8 gap-y-4">
+                                  {/* גודל */}
+                                  <div className="flex items-center gap-3">
+                                      <Icon name="maximize" size={16} className="text-slate-400" />
+                                      <input 
+                                        type="range" min="0.5" max="2" step="0.1" 
+                                        value={selectedItem.scale}
+                                        onChange={(e) => updateItem(selectedId, { scale: parseFloat(e.target.value) })}
+                                      />
+                                  </div>
+                                  
+                                  {/* סיבוב */}
+                                  <div className="flex items-center gap-3">
+                                      <Icon name="rotate-cw" size={16} className="text-slate-400" />
+                                      <input 
+                                        type="range" min="-180" max="180" step="5" 
+                                        value={selectedItem.rotation}
+                                        onChange={(e) => updateItem(selectedId, { rotation: parseInt(e.target.value) })}
+                                      />
+                                  </div>
+                              </div>
+
+                              <div className="flex justify-between items-center mt-2 pt-2 border-t border-slate-50">
+                                  <div className="flex gap-2">
+                                      <button 
+                                        onClick={() => updateItem(selectedId, { flip: selectedItem.flip * -1 })}
+                                        className="p-3 bg-slate-100 rounded-xl hover:bg-slate-200 active:scale-95 transition"
+                                        title="הפוך צד"
+                                      >
+                                          <Icon name="flip-horizontal" size={20} className="text-slate-700" />
+                                      </button>
+                                      <button 
+                                        onClick={() => bringToFront(selectedId)}
+                                        className="p-3 bg-slate-100 rounded-xl hover:bg-slate-200 active:scale-95 transition"
+                                        title="הבא לקדמה"
+                                      >
+                                          <Icon name="layers" size={20} className="text-slate-700" />
+                                      </button>
+                                  </div>
+                                  
+                                  <button 
+                                    onClick={() => deleteItem(selectedId)}
+                                    className="p-3 bg-red-50 text-red-500 rounded-xl hover:bg-red-100 active:scale-95 transition flex items-center gap-2 font-bold"
+                                  >
+                                      <Icon name="trash-2" size={20} /> מחק
+                                  </button>
+                              </div>
+                          </div>
+                      ) : (
+                          /* מצב 2: שום דבר לא נבחר - מציג את רשימת הרהיטים */
+                          <div className="w-full overflow-x-auto pb-6 pt-4 px-4">
+                              <div className="flex gap-4 min-w-max">
+                                  {FURNITURE.map(item => (
+                                      <button
+                                        key={item.id}
+                                        onClick={(e) => { e.stopPropagation(); addItem(item); }}
+                                        className="flex flex-col items-center gap-2 group w-20"
+                                      >
+                                          <div className="w-16 h-16 bg-slate-50 border border-slate-200 rounded-2xl flex items-center justify-center p-1 shadow-sm group-hover:border-blue-400 group-hover:scale-105 transition-all overflow-hidden relative">
+                                              <img 
+                                                src={item.src} 
+                                                className={`w-full h-full object-contain ${blendMode ? 'blend-snow' : ''}`}
+                                                onError={(e) => e.target.style.opacity = 0}
+                                              />
+                                              {/* Fallback */}
+                                              <div className="absolute inset-0 flex items-center justify-center text-[10px] text-red-500 font-bold -z-10 bg-slate-100 p-1 text-center leading-tight overflow-hidden break-words">
+                                                  חסר:<br/>{item.src}
+                                              </div>
+                                          </div>
+                                          <span className="text-[11px] font-bold text-slate-600 truncate w-full text-center">{item.label}</span>
+                                      </button>
+                                  ))}
+                              </div>
+                          </div>
+                      )}
+                  </footer>
+              )}
+            </div>
+          );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
