@@ -66,6 +66,7 @@
         const { useState, useRef, useEffect } = React;
         
         // === הגדרת קבצים - כולם PNG ===
+        // ודאי שהשמות בקוד זהים ב-100% לשמות הקבצים בתיקייה שלך
         const BACKGROUND_IMAGE = 'BG.png'; 
         
         const FURNITURE = [
@@ -89,7 +90,7 @@
           { id: 'food',        label: 'כיבוד',       src: 'food.png',         defWidth: 15 },
         ];
 
-        // --- אייקונים (SVG פנימי ליתר ביטחון) ---
+        // --- אייקונים ---
         const Icon = ({ name, size = 20, className }) => {
             if (window.lucide && window.lucide.icons && window.lucide.icons[name]) {
                 const IconComponent = window.lucide.icons[name];
