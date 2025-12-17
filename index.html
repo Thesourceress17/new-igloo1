@@ -36,17 +36,17 @@
         }
         input[type=range]::-webkit-slider-thumb {
             -webkit-appearance: none;
-            height: 20px;
-            width: 20px;
+            height: 16px;
+            width: 16px;
             border-radius: 50%;
             background: #3b82f6;
-            margin-top: -8px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+            margin-top: -6px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.3);
         }
         input[type=range]::-webkit-slider-runnable-track {
             width: 100%;
             height: 4px;
-            background: #cbd5e1;
+            background: #e2e8f0;
             border-radius: 2px;
         }
         
@@ -56,6 +56,12 @@
             100% { transform: scale(1); opacity: 1; }
         }
         .pop-in { animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+
+        @keyframes slideIn {
+            0% { transform: translateX(-20px); opacity: 0; }
+            100% { transform: translateX(0); opacity: 1; }
+        }
+        .slide-in { animation: slideIn 0.3s ease-out; }
     </style>
 </head>
 <body class="bg-slate-900 text-slate-800 h-screen w-screen overflow-hidden">
@@ -65,12 +71,11 @@
     <script type="text/babel">
         const { useState, useRef, useEffect } = React;
         
-        // === הגדרת קבצים - כולם PNG ===
-        // ודאי שהשמות בקוד זהים ב-100% לשמות הקבצים בתיקייה שלך
+        // === הגדרת קבצים ===
         const BACKGROUND_IMAGE = 'BG.png'; 
         
         const FURNITURE = [
-          // רהיטים קיימים
+          // רהיטים קיימים (ללא שולחן ובר קרח)
           { id: 'bed1',        label: 'מיטה',        src: 'bed.png',          defWidth: 30 },
           { id: 'bed2',        label: 'מיטה גדולה',  src: 'bed2.png',         defWidth: 35 },
           { id: 'chair',       label: 'כיסא',        src: 'chair.png',        defWidth: 15 },
@@ -79,8 +84,6 @@
           { id: 'carpet2',     label: 'שטיח עגול',   src: 'carpet2.png',      defWidth: 28 },
           { id: 'fireplace',   label: 'אח',          src: 'fire-place.png',   defWidth: 20 },
           { id: 'family',      label: 'משפחה',       src: 'family.png',       defWidth: 25 },
-          { id: 'table',       label: 'שולחן עץ',    src: 'wooden_table.png', defWidth: 25 },
-          { id: 'ice_bar',     label: 'בר קרח',      src: 'ice_bar.png',      defWidth: 35 },
           
           // תמונות חדשות
           { id: 'wood',        label: 'עצי הסקה',    src: 'wood1.png',        defWidth: 15 },
@@ -91,12 +94,12 @@
         ];
 
         // --- אייקונים ---
-        const Icon = ({ name, size = 20, className }) => {
+        const Icon = ({ name, size = 18, className }) => {
             if (window.lucide && window.lucide.icons && window.lucide.icons[name]) {
                 const IconComponent = window.lucide.icons[name];
                 return <i data-lucide={name} className={className} style={{ width: size, height: size }}></i>;
             }
-            return <span className="text-lg font-bold">•</span>;
+            return <span>•</span>;
         };
 
         function App() {
@@ -200,7 +203,7 @@
                            <Icon name="sparkles" size={20} />
                         </button>
                         <button onClick={() => { setSelectedId(null); setScreen('photo'); }} className="bg-slate-800 text-white px-4 py-2 rounded-full text-sm font-bold flex items-center gap-2 shadow-md active:scale-95 transition">
-                            <Icon name="camera" size={16} /> סיום וצילום
+                            <Icon name="camera" size={16} /> סיום
                         </button>
                     </div>
                 </header>
@@ -250,56 +253,69 @@
                         <div className="hidden w-24 h-24 bg-white border-2 border-red-400 rounded-lg flex-col items-center justify-center text-center p-1 text-xs text-red-600 font-bold shadow-lg z-50">חסר:<br/>{item.src}</div>
                       </div>
                     ))}
+                    
+                    {/* === פאנל עריכה צדדי (צף) === */}
+                    {selectedItem && screen === 'game' && (
+                        <div 
+                             className="absolute right-4 top-4 z-[200] w-48 bg-white/90 backdrop-blur-md rounded-2xl shadow-2xl border border-white/50 p-3 slide-in flex flex-col gap-3"
+                             onClick={(e) => e.stopPropagation()}
+                        >
+                            <div className="flex justify-between items-center border-b border-slate-200 pb-2">
+                                <span className="font-bold text-slate-700 text-sm truncate">{selectedItem.label}</span>
+                                <button onClick={() => setSelectedId(null)} className="text-slate-400 hover:text-slate-600"><Icon name="x" size={16}/></button>
+                            </div>
+
+                            {/* סליידרים */}
+                            <div className="space-y-1">
+                                <div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase tracking-wide"><span>גודל</span> <span>{Math.round(selectedItem.scale * 100)}%</span></div>
+                                <input type="range" min="0.5" max="2" step="0.1" value={selectedItem.scale} onChange={(e) => updateItem(selectedId, { scale: parseFloat(e.target.value) })} />
+                            </div>
+                            <div className="space-y-1">
+                                <div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase tracking-wide"><span>סיבוב</span> <span>{selectedItem.rotation}°</span></div>
+                                <input type="range" min="-180" max="180" step="5" value={selectedItem.rotation} onChange={(e) => updateItem(selectedId, { rotation: parseInt(e.target.value) })} />
+                            </div>
+
+                            {/* כפתורי פעולה */}
+                            <div className="grid grid-cols-2 gap-2 mt-1">
+                                <button 
+                                    onClick={() => updateItem(selectedId, { flip: selectedItem.flip * -1 })} 
+                                    className="flex flex-col items-center justify-center p-2 bg-slate-100 rounded-xl hover:bg-blue-50 text-xs gap-1 font-bold text-slate-600 transition"
+                                >
+                                    <Icon name="flip-horizontal" size={18} />
+                                    <span>מראה</span>
+                                </button>
+                                <button 
+                                    onClick={() => bringToFront(selectedId)} 
+                                    className="flex flex-col items-center justify-center p-2 bg-slate-100 rounded-xl hover:bg-blue-50 text-xs gap-1 font-bold text-slate-600 transition"
+                                >
+                                    <Icon name="layers" size={18} />
+                                    <span>קדמה</span>
+                                </button>
+                            </div>
+
+                            <button onClick={() => deleteItem(selectedId)} className="w-full py-2 bg-red-50 text-red-500 rounded-xl font-bold text-xs flex items-center justify-center gap-2 mt-1 hover:bg-red-100 transition border border-red-100">
+                                <Icon name="trash-2" size={14} /> מחק פריט
+                            </button>
+                        </div>
+                    )}
                   </div>
               </main>
 
               {screen === 'game' && (
-                  <footer className="bg-white border-t border-slate-200 z-30 shadow-[0_-4px_20px_rgba(0,0,0,0.1)] transition-all duration-300" onClick={(e) => e.stopPropagation()}>
-                      {selectedItem ? (
-                          <div className="p-4 flex flex-col gap-4 animate-slideUp">
-                              <div className="flex justify-between items-center border-b border-slate-100 pb-2">
-                                  <span className="font-bold text-slate-700">{selectedItem.label}</span>
-                                  <button onClick={(e) => { e.stopPropagation(); setSelectedId(null); }} className="text-blue-500 text-sm font-bold">סגור X</button>
-                              </div>
-                              <div className="grid grid-cols-2 gap-x-8 gap-y-4">
-                                  <div className="flex items-center gap-3">
-                                      <Icon name="maximize" size={16} className="text-slate-400" />
-                                      <input type="range" min="0.5" max="2" step="0.1" value={selectedItem.scale} onChange={(e) => updateItem(selectedId, { scale: parseFloat(e.target.value) })} />
-                                  </div>
-                                  <div className="flex items-center gap-3">
-                                      <Icon name="rotate-cw" size={16} className="text-slate-400" />
-                                      <input type="range" min="-180" max="180" step="5" value={selectedItem.rotation} onChange={(e) => updateItem(selectedId, { rotation: parseInt(e.target.value) })} />
-                                  </div>
-                              </div>
-                              <div className="flex justify-between items-center mt-2 pt-2 border-t border-slate-50">
-                                  <div className="flex gap-2">
-                                      <button onClick={() => updateItem(selectedId, { flip: selectedItem.flip * -1 })} className="p-3 bg-slate-100 rounded-xl hover:bg-slate-200 active:scale-95 transition" title="הפוך צד">
-                                          <Icon name="flip-horizontal" size={20} className="text-slate-700" />
-                                      </button>
-                                      <button onClick={() => bringToFront(selectedId)} className="p-3 bg-slate-100 rounded-xl hover:bg-slate-200 active:scale-95 transition" title="הבא לקדמה">
-                                          <Icon name="layers" size={20} className="text-slate-700" />
-                                      </button>
-                                  </div>
-                                  <button onClick={() => deleteItem(selectedId)} className="p-3 bg-red-50 text-red-500 rounded-xl hover:bg-red-100 active:scale-95 transition flex items-center gap-2 font-bold">
-                                      <Icon name="trash-2" size={20} /> מחק
-                                  </button>
-                              </div>
-                          </div>
-                      ) : (
-                          <div className="w-full overflow-x-auto pb-6 pt-4 px-4">
-                              <div className="flex gap-4 min-w-max">
+                  <footer className="bg-white border-t border-slate-200 z-30 shadow-[0_-4px_20px_rgba(0,0,0,0.1)] transition-all duration-300 h-32 flex flex-col justify-center" onClick={(e) => e.stopPropagation()}>
+                          <div className="w-full overflow-x-auto px-4 py-2 no-scrollbar">
+                              <div className="flex gap-4 min-w-max items-center">
                                   {FURNITURE.map(item => (
-                                      <button key={item.id} onClick={(e) => { e.stopPropagation(); addItem(item); }} className="flex flex-col items-center gap-2 group w-20">
-                                          <div className="w-16 h-16 bg-slate-50 border border-slate-200 rounded-2xl flex items-center justify-center p-1 shadow-sm group-hover:border-blue-400 group-hover:scale-105 transition-all overflow-hidden relative">
+                                      <button key={item.id} onClick={(e) => { e.stopPropagation(); addItem(item); }} className="flex flex-col items-center gap-1 group w-20 shrink-0 transition-transform hover:-translate-y-1">
+                                          <div className="w-16 h-16 bg-slate-50 border-2 border-slate-100 rounded-2xl flex items-center justify-center p-1 shadow-sm group-hover:border-blue-400 group-hover:shadow-md transition-all overflow-hidden relative">
                                               <img src={item.src} className={`w-full h-full object-contain ${blendMode ? 'blend-snow' : ''}`} onError={(e) => e.target.style.opacity = 0} />
                                               <div className="absolute inset-0 flex items-center justify-center text-[10px] text-red-500 font-bold -z-10 bg-slate-100 p-1 text-center leading-tight overflow-hidden break-words">חסר:<br/>{item.src}</div>
                                           </div>
-                                          <span className="text-[11px] font-bold text-slate-600 truncate w-full text-center">{item.label}</span>
+                                          <span className="text-[10px] font-bold text-slate-600 truncate w-full text-center">{item.label}</span>
                                       </button>
                                   ))}
                               </div>
                           </div>
-                      )}
                   </footer>
               )}
             </div>
