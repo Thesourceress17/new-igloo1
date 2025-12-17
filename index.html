@@ -65,11 +65,11 @@
     <script type="text/babel">
         const { useState, useRef, useEffect } = React;
         
-        // === הגדרת קבצים - כולם PNG עכשיו ===
-        const BACKGROUND_IMAGE = 'BG.png'; // שיניתי גם את הרקע ל-PNG, אם הוא עדיין JPG תשני רק אותו חזרה
+        // === הגדרת קבצים - כולם PNG ===
+        const BACKGROUND_IMAGE = 'BG.png'; 
         
         const FURNITURE = [
-          // רהיטים קיימים - כולם שונו ל-.png
+          // רהיטים קיימים
           { id: 'bed1',        label: 'מיטה',        src: 'bed.png',          defWidth: 30 },
           { id: 'bed2',        label: 'מיטה גדולה',  src: 'bed2.png',         defWidth: 35 },
           { id: 'chair',       label: 'כיסא',        src: 'chair.png',        defWidth: 15 },
@@ -81,7 +81,7 @@
           { id: 'table',       label: 'שולחן עץ',    src: 'wooden_table.png', defWidth: 25 },
           { id: 'ice_bar',     label: 'בר קרח',      src: 'ice_bar.png',      defWidth: 35 },
           
-          // תמונות חדשות - כולם שונו ל-.png
+          // תמונות חדשות
           { id: 'wood',        label: 'עצי הסקה',    src: 'wood1.png',        defWidth: 15 },
           { id: 'pillows',     label: 'כריות',       src: 'pillows.png',      defWidth: 15 },
           { id: 'vase1',       label: 'כד חרס',      src: 'vase1.png',        defWidth: 12 },
@@ -98,34 +98,6 @@
             return <span className="text-lg font-bold">•</span>;
         };
 
-        // רכיב לבדיקת טעינת תמונות
-        const DebugPanel = ({ files }) => {
-            const [statuses, setStatuses] = useState({});
-
-            useEffect(() => {
-                files.forEach(file => {
-                    const img = new Image();
-                    img.onload = () => setStatuses(prev => ({ ...prev, [file]: 'ok' }));
-                    img.onerror = () => setStatuses(prev => ({ ...prev, [file]: 'error' }));
-                    img.src = file;
-                });
-            }, []);
-
-            return (
-                <div className="fixed bottom-0 left-0 right-0 bg-black/80 text-white p-2 text-xs font-mono max-h-32 overflow-y-auto z-[100] dir-ltr">
-                    <div className="font-bold mb-1 border-b border-gray-600">בדיקת קבצים (ירוק = תקין, אדום = חסר):</div>
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-                        {files.map(f => (
-                            <div key={f} className={`flex items-center gap-1 ${statuses[f] === 'ok' ? 'text-green-400' : statuses[f] === 'error' ? 'text-red-400 font-bold' : 'text-gray-400'}`}>
-                                <span className="w-2 h-2 rounded-full bg-current"></span>
-                                {f}
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            );
-        };
-
         function App() {
           const [screen, setScreen] = useState('start');
           const [items, setItems] = useState([]);
@@ -133,9 +105,6 @@
           const [blendMode, setBlendMode] = useState(true);
           const [dragInfo, setDragInfo] = useState(null);
           const containerRef = useRef(null);
-
-          // יצירת רשימת כל הקבצים לבדיקה
-          const allFiles = [BACKGROUND_IMAGE, ...FURNITURE.map(f => f.src)];
 
           useEffect(() => {
             if (window.lucide && window.lucide.createIcons) {
@@ -206,7 +175,6 @@
                              התחילו לעצב <Icon name="arrow-right" />
                           </button>
                       </div>
-                      <DebugPanel files={allFiles} />
                   </div>
               );
           }
@@ -333,7 +301,6 @@
                       )}
                   </footer>
               )}
-              <DebugPanel files={allFiles} />
             </div>
           );
         }
